@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import Sidebar from "../../components/Sidebar";
 import ProfitService from "../../services/ProfitService";
+import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 // 📊 Recharts
 import {
@@ -21,12 +23,15 @@ import {
 // 📄 PDF Export
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { Menu } from "lucide-react";
 
 export default function BatchProfitDetail() {
   const { id } = useParams();
   const [data, setData] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const profitService = new ProfitService();
   const reportRef = useRef(null);
+const navigate = useNavigate();
 
   useEffect(() => {
     const loadData = async () => {
@@ -91,32 +96,70 @@ export default function BatchProfitDetail() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
-      <Sidebar />
+      {/* MOBILE SIDEBAR */}
+      <div
+        className={`fixed inset-0 z-40 md:hidden transition-transform duration-300 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <Sidebar onClose={() => setSidebarOpen(false)} />
+        <div
+          className="absolute inset-0 bg-black/30"
+          onClick={() => setSidebarOpen(false)}
+        ></div>
+        
+      </div>
 
-      <main ref={reportRef} className="ml-64 flex-1 p-8 space-y-12">
+      {/* PC SIDEBAR */}
+      <div className="hidden md:block md:w-64">
+        <Sidebar />
+      </div>
+
+      <main
+        ref={reportRef}
+        className="flex-1 p-4 md:p-8 space-y-12"
+      >
         {/* HEADER */}
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-2xl font-semibold">
-              {batchInfo.batchCode} – Profit Details
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {batchInfo.birdType} · Age {batchInfo.ageInDays} days · Birds Alive{" "}
-              {batchInfo.birdsAlive}
-            </p>
+<div className="flex items-start justify-between">
+  <div className="flex items-center gap-3 w-full md:w-auto">
+
+    {/* MOBILE MENU */}
+    <button
+      className="md:hidden p-2 rounded-lg hover:bg-gray-200 border"
+      onClick={() => setSidebarOpen(true)}
+    >
+      <Menu size={20} />
+    </button>
+
+    {/* 🔙 BACK ARROW YAHAN */}
+    <button
+      onClick={() => navigate("/profit")}
+      className="p-2 rounded-lg hover:bg-gray-200 border"
+    >
+      <ArrowLeft size={20} />
+    </button>
+
+    <div>
+      <h1 className="text-2xl font-semibold">
+        {batchInfo.batchCode} – Profit Details
+      </h1>
+              <p className="text-sm text-gray-500 mt-1">
+                {batchInfo.birdType} · Age {batchInfo.ageInDays} days · Birds Alive{" "}
+                {batchInfo.birdsAlive}
+              </p>
+            </div>
           </div>
 
           <button
             onClick={exportPDF}
-            className="bg-green-700 hover:bg-green-800
-              text-white px-4 py-2 rounded-lg shadow"
+            className="bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg shadow mt-4 md:mt-0"
           >
             Export PDF
           </button>
         </div>
 
         {/* SUMMARY */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           <SummaryCard
             label="Total Cost"
             value={`₹${costBreakdown.totalCost.toLocaleString()}`}
@@ -136,20 +179,12 @@ export default function BatchProfitDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* COST BREAKDOWN */}
           <Card title="Cost Breakdown">
-            <div className="h-64 mb-6">
+            <div className="h-64 sm:h-72 mb-6">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    outerRadius={90}
-                    label
-                  >
+                  <Pie data={pieData} dataKey="value" outerRadius={90} label>
                     {pieData.map((_, i) => (
-                      <Cell
-                        key={i}
-                        fill={COST_COLORS[i % COST_COLORS.length]}
-                      />
+                      <Cell key={i} fill={COST_COLORS[i % COST_COLORS.length]} />
                     ))}
                   </Pie>
                 </PieChart>
@@ -165,20 +200,14 @@ export default function BatchProfitDetail() {
 
           {/* REVENUE */}
           <Card title="Revenue Projection">
-            <InfoRow
-              label="Expected Weight"
-              value={`${revenueProjection.expectedWeightKg} kg`}
-            />
-            <InfoRow
-              label="Price / Kg"
-              value={`₹${revenueProjection.pricePerKg}`}
-            />
+            <InfoRow label="Expected Weight" value={`${revenueProjection.expectedWeightKg} kg`} />
+            <InfoRow label="Price / Kg" value={`₹${revenueProjection.pricePerKg}`} />
             <InfoRow
               label="Expected Revenue"
               value={`₹${revenueProjection.expectedRevenue.toLocaleString()}`}
             />
 
-            <div className="flex justify-between pt-4 mt-4 border-t">
+            <div className="flex flex-col sm:flex-row justify-between pt-4 mt-4 border-t gap-2 sm:gap-0">
               <span className="font-semibold">Expected Profit</span>
               <span className="font-bold text-green-700 text-lg">
                 ₹{revenueProjection.expectedProfit.toLocaleString()}
@@ -189,61 +218,38 @@ export default function BatchProfitDetail() {
 
         {/* PROFIT TREND */}
         <Card title="Profit Trend">
-          <ChartWrapper>
-            <LineChart data={profitTrend}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="day" tickFormatter={(v) => `Day ${v}`} />
-              <YAxis tickFormatter={(v) => `₹${v / 1000}k`} />
-              <Tooltip />
-              <Line
-                dataKey="profit"
-                stroke="#15803d"
-                strokeWidth={3}
-                dot={{ r: 5 }}
-              />
-            </LineChart>
-          </ChartWrapper>
+          <div className="h-80 sm:h-96">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={profitTrend}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="day" tickFormatter={(v) => `Day ${v}`} />
+                <YAxis tickFormatter={(v) => `₹${v / 1000}k`} />
+                <Tooltip />
+                <Line dataKey="profit" stroke="#15803d" strokeWidth={3} dot={{ r: 5 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </Card>
 
         {/* PROFIT VS FEED EFFICIENCY */}
         <Card title="Profit vs Feed Efficiency">
-          <ChartWrapper>
-            <LineChart data={efficiencyTrend}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="day" tickFormatter={(v) => `Day ${v}`} />
+          <div className="h-80 sm:h-96">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={efficiencyTrend}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="day" tickFormatter={(v) => `Day ${v}`} />
 
-              <YAxis
-                yAxisId="left"
-                tickFormatter={(v) => `₹${v / 1000}k`}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                domain={[0.7, 1]}
-                tickFormatter={(v) => v.toFixed(2)}
-              />
+                <YAxis yAxisId="left" tickFormatter={(v) => `₹${v / 1000}k`} />
+                <YAxis yAxisId="right" orientation="right" domain={[0.7, 1]} tickFormatter={(v) => v.toFixed(2)} />
 
-              <Tooltip />
-              <Legend />
+                <Tooltip />
+                <Legend />
 
-              <Line
-                yAxisId="left"
-                dataKey="profit"
-                name="Profit"
-                stroke="#15803d"
-                strokeWidth={3}
-                dot={{ r: 5 }}
-              />
-              <Line
-                yAxisId="right"
-                dataKey="feedEfficiency"
-                name="Feed Efficiency"
-                stroke="#f97316"
-                strokeWidth={3}
-                dot={{ r: 5 }}
-              />
-            </LineChart>
-          </ChartWrapper>
+                <Line yAxisId="left" dataKey="profit" name="Profit" stroke="#15803d" strokeWidth={3} dot={{ r: 5 }} />
+                <Line yAxisId="right" dataKey="feedEfficiency" name="Feed Efficiency" stroke="#f97316" strokeWidth={3} dot={{ r: 5 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </Card>
       </main>
     </div>
@@ -251,15 +257,10 @@ export default function BatchProfitDetail() {
 }
 
 /* ---------------- UI COMPONENTS ---------------- */
-
 const SummaryCard = ({ label, value, highlight }) => (
   <div className="bg-white rounded-xl shadow p-6">
     <div className="text-sm text-gray-500">{label}</div>
-    <div
-      className={`text-2xl font-bold mt-1 ${
-        highlight ? "text-green-700" : ""
-      }`}
-    >
+    <div className={`text-2xl font-bold mt-1 ${highlight ? "text-green-700" : ""}`}>
       {value}
     </div>
   </div>
@@ -269,14 +270,6 @@ const Card = ({ title, children }) => (
   <div className="bg-white rounded-xl shadow p-6">
     <h3 className="font-semibold mb-5">{title}</h3>
     {children}
-  </div>
-);
-
-const ChartWrapper = ({ children }) => (
-  <div className="h-80">
-    <ResponsiveContainer width="100%" height="100%">
-      {children}
-    </ResponsiveContainer>
   </div>
 );
 

@@ -1,86 +1,66 @@
-import axios from "axios";
-import { API_BASE_URL } from "../config/config";
+import apiClient from "./apiClient";
 
-class HealthAlertService {
-
-  /* ---------------- FETCH ALERTS ---------------- */
-
-  async fetchAlerts(params = {}) {
-    // ✅ Mock response for testing (frontend ready)
-    const mockData = {
-      summary: {
-        total: 4,
-        high: 1,
-        medium: 2,
-        low: 1,
-      },
-      alerts: [
-        {
-          alertId: "alert-001",
-          batchId: "uuid-batch-001",
-          batchCode: "SONALI-2025-001",
-          riskLevel: "MEDIUM",
-          message: "Possible gut health imbalance detected",
-          confidence: 0.68,
-          source: "AI_IMAGE_ANALYSIS",
-          date: "2026-01-05T10:30:00",
-          actionable: true,
-        },
-      ],
-    };
-
-    return mockData;
-
-    /*
-    // 🔌 REAL API (enable when backend is ready)
-    try {
-      const query = new URLSearchParams(params).toString();
-      const res = await axios.get(
-        `${API_BASE_URL}/api/health-alerts?${query}`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
-      );
-      return res.data;
-    } catch (err) {
-      console.error("Fetch health alerts API error", err);
-      throw err;
-    }
-    */
+export default class HealthAlertService {
+  // remove undefined/null params
+  cleanParams(params = {}) {
+    const cleaned = {};
+    Object.keys(params).forEach((k) => {
+      const v = params[k];
+      if (v !== undefined && v !== null && v !== "") cleaned[k] = v;
+    });
+    return cleaned;
   }
 
-  /* ---------------- MARK REVIEWED ---------------- */
-
-  async markReviewed(alertId) {
-    // ✅ Mock success response
-    console.log(`Mock: Alert ${alertId} marked as reviewed`);
-
-    return {
-      success: true,
-      message: "Alert marked as reviewed",
-    };
-
-    /*
-    // 🔌 REAL API (enable when backend is ready)
+  // ✅ GET: list alerts
+  // Example: /api/health-alerts?batchId=...&riskLevel=HIGH&page=0&size=10
+  async fetchAlerts(params = {}) {
     try {
-      const res = await axios.patch(
-        `${API_BASE_URL}/api/health-alerts/${alertId}/review`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
+      const res = await apiClient.get("/api/health-alerts", {
+        params: this.cleanParams(params),
+      });
+      return res.data;
+    } catch (err) {
+      console.error("Fetch health alerts API error:", err);
+      throw err;
+    }
+  }
+
+  // ✅ GET: alerts by batch (optional helper)
+  async fetchAlertsByBatch(batchId, params = {}) {
+    try {
+      const res = await apiClient.get(`/api/health-alerts/batch/${batchId}`, {
+        params: this.cleanParams(params),
+      });
+      return res.data;
+    } catch (err) {
+      console.error("Fetch batch health alerts API error:", err);
+      throw err;
+    }
+  }
+
+  // ✅ PATCH: mark reviewed
+  // Backend endpoint: /api/health-alerts/{alertId}/review
+  async markReviewed(alertId) {
+    try {
+      const res = await apiClient.patch(
+        `/api/health-alerts/${alertId}/review`,
+        {} // ✅ safe empty body
       );
       return res.data;
     } catch (err) {
-      console.error("Mark reviewed API error", err);
+      console.error("Mark reviewed API error:", err);
       throw err;
     }
-    */
+  }
+
+  // ✅ Optional: Get single alert detail (if backend supports)
+  async getAlertById(alertId) {
+    try {
+      const res = await apiClient.get(`/api/health-alerts/${alertId}`);
+      return res.data;
+    } catch (err) {
+      console.error("Get alert by id API error:", err);
+      throw err;
+    }
   }
 }
-
-export default HealthAlertService;

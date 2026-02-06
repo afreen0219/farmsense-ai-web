@@ -1,58 +1,81 @@
-import { API_BASE_URL } from '../config/config';
+import { API_BASE_URL } from "../config/config";
+import apiClient from "./apiClient";
 
 class AuthService {
-    async login(username, password) {
-    // Mock response for testing
-    if (username === 'wahid.ali@gmail.com' && password === 'Password@123') {
-      const mockData = {
-        success: true,
-        message: "Login successful",
-        token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-        tokenType: "Bearer",
-        expiresIn: 86400,
-        user: {
-          id: "user-uuid-001",
-          name: "Wahid Ali",
-          email: "wahid.ali@gmail.com",
-          mobile: "9876543210",
-          role: "FARMER"
-        },
-        redirect: "/dashboard"
-      };
-      localStorage.setItem("token", mockData.token);
-      return { success: true, user: mockData.user, redirect: mockData.redirect };
-    } else {
-      return { success: false, message: "Invalid email or password" };
+  async login(email, password) {
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      return { success: false, message: data.message || "Login failed" };
     }
 
-    // Uncomment below for real API call when backend is ready
-    /*
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        localStorage.setItem("token", data.token);
-        return { success: true, user: data.user, redirect: data.redirect };
-      } else {
-        return { success: false, message: data.message };
-      }
-    } catch (error) {
-      console.error("Login error:", error);
-      return { success: false, message: "An error occurred during login" };
-    }
-    */
+    localStorage.setItem("token", data.token?.accessToken || data.token);
+    localStorage.setItem("tokenType", data.token?.tokenType || "Bearer");
+    localStorage.setItem("user", JSON.stringify(data || null));
+
+    return {
+      success: true,
+      user: data.user,
+      redirect: data.redirect || "/dashboard",
+    };
   }
 
-  async logout() {
+  async signup(payload) {
+    try {
+      const res = await apiClient.post("/api/auth/signup", payload, {
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = res.data; // ✅ axios response
+
+      if (!data?.success) {
+        return { success: false, message: data?.message || "Signup failed" };
+      }
+      console.log("Signup successful:", data);
+      // ✅ store token properly (your response structure)
+      localStorage.setItem("token", data.token?.accessToken || data.token);
+      localStorage.setItem("tokenType", data.token?.tokenType || "Bearer");
+      localStorage.setItem("user", JSON.stringify(data || null));
+      console.log("Signup successful:", data?.token);
+
+      return {
+        success: true,
+        user: data.user,
+        redirect: "/dashboard",
+      };
+    } catch (err) {
+      console.error("Signup API error:", err);
+      return {
+        success: false,
+        message: err?.response?.data?.message || "Signup failed",
+      };
+    }
+  }
+
+  logout() {
     localStorage.removeItem("token");
-    // Additional logout logic if needed
+    localStorage.removeItem("tokenType");
+    localStorage.removeItem("user");
+  }
+
+  getToken() {
+    return localStorage.getItem("token");
+  }
+
+  getUser() {
+    const user = localStorage.getItem("user");
+    return user ? JSON.parse(user) : null;
+  }
+
+  isLoggedIn() {
+    return !!localStorage.getItem("token");
   }
 }
 
-export default AuthService;
+export default new AuthService();
